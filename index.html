@@ -57,6 +57,14 @@ nav{position:fixed;inset:0 0 auto 0;z-index:100;backdrop-filter:blur(16px);-webk
 .nav-cta svg{width:17px;height:17px}
 .burger{display:none;background:rgba(45,212,191,.1);border:1px solid var(--line);border-radius:10px;width:44px;height:44px;cursor:pointer;color:#fff;align-items:center;justify-content:center}
 .burger svg{width:22px;height:22px}
+.nav-actions{display:flex;align-items:center;gap:10px}
+.sound-btn{display:flex;background:rgba(45,212,191,.1);border:1px solid var(--line);border-radius:10px;width:44px;height:44px;cursor:pointer;color:var(--teal);align-items:center;justify-content:center;transition:.25s;flex:none}
+.sound-btn:hover{background:rgba(45,212,191,.2);color:#fff}
+.sound-btn svg{width:21px;height:21px}
+.sound-btn .ic-off{display:none}
+.sound-btn.off{color:var(--muted2)}
+.sound-btn.off .ic-on{display:none}
+.sound-btn.off .ic-off{display:block}
 
 /* ---------- Buttons ---------- */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;font-weight:800;font-size:.98rem;padding:14px 26px;border-radius:14px;transition:.28s;border:1px solid transparent;cursor:pointer;min-height:52px}
@@ -315,6 +323,7 @@ footer b{color:var(--muted)}
 
 /* ---------- Responsive ---------- */
 @media(max-width:1020px){
+  .nav-links a{padding:9px 9px;font-size:.88rem}
   .chip-a{left:-30px}.chip-b{right:-26px}.chip-c{right:-12px;top:-3%}
   .cards3,.ai-grid{grid-template-columns:repeat(2,1fr)}
 }
@@ -415,6 +424,8 @@ footer b{color:var(--muted)}
 <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
 <symbol id="i-database" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></symbol>
 <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+<symbol id="i-vol-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></symbol>
+<symbol id="i-vol-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="m22 9-6 6M16 9l6 6"/></symbol>
 </defs>
 </svg>
 
@@ -431,8 +442,11 @@ footer b{color:var(--muted)}
       <a href="#work">My Work</a>
       <a href="#contact">Contact</a>
     </div>
-    <a class="nav-cta" href="https://wa.me/923168234241?text=Assalamu%20Alaikum%2C%20I%20saw%20your%20portfolio%20and%20I%20would%20like%20to%20discuss%20work%20with%20you." target="_blank" rel="noopener"><svg><use href="#i-wa"/></svg>Hire Me</a>
-    <button class="burger" id="burger" aria-label="Open menu" aria-expanded="false"><svg><use href="#i-menu"/></svg></button>
+    <div class="nav-actions">
+      <a class="nav-cta" href="https://wa.me/923168234241?text=Assalamu%20Alaikum%2C%20I%20saw%20your%20portfolio%20and%20I%20would%20like%20to%20discuss%20work%20with%20you." target="_blank" rel="noopener"><svg><use href="#i-wa"/></svg>Hire Me</a>
+      <button class="sound-btn" id="soundToggle" type="button" aria-label="Turn sound effects off" aria-pressed="true" title="Sound effects on"><svg class="ic-on"><use href="#i-vol-on"/></svg><svg class="ic-off"><use href="#i-vol-off"/></svg></button>
+      <button class="burger" id="burger" aria-label="Open menu" aria-expanded="false"><svg><use href="#i-menu"/></svg></button>
+    </div>
   </div>
 </nav>
 
@@ -1013,6 +1027,103 @@ footer b{color:var(--muted)}
       if(visible && !running){ running = true; draw(); }
       else if(!visible){ running = false; }
     }).observe(canvas);
+  }
+
+  /* ---------- Subtle SFX (WebAudio, no audio files, no autoplay) ----------
+     Very soft click on buttons/links, faint whoosh on card hover (desktop).
+     AudioContext is created/resumed only after a user interaction. */
+  var soundBtn = document.getElementById("soundToggle");
+  var soundOn = true;
+  try{ soundOn = window.localStorage.getItem("adnan-portfolio-sfx") !== "off"; }catch(e){}
+  var audioCtx = null, noiseBuffer = null, lastWhoosh = 0;
+
+  function paintSoundBtn(){
+    if(!soundBtn) return;
+    soundBtn.classList.toggle("off", !soundOn);
+    soundBtn.setAttribute("aria-pressed", soundOn ? "true" : "false");
+    soundBtn.setAttribute("aria-label", soundOn ? "Turn sound effects off" : "Turn sound effects on");
+    soundBtn.title = soundOn ? "Sound effects on" : "Sound effects off";
+  }
+  paintSoundBtn();
+
+  function ensureAudio(){
+    if(!soundOn) return null;
+    try{
+      if(!audioCtx){
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if(!AC) return null;
+        audioCtx = new AC();
+      }
+      if(audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
+    }catch(e){ return null; }
+  }
+
+  function softClick(){
+    var ac = ensureAudio();
+    if(!ac) return;
+    var t = ac.currentTime;
+    var osc = ac.createOscillator();
+    var gain = ac.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(720, t);
+    osc.frequency.exponentialRampToValueAtTime(480, t + 0.07);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.035, t + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+    osc.connect(gain); gain.connect(ac.destination);
+    osc.start(t); osc.stop(t + 0.1);
+  }
+
+  function softWhoosh(){
+    /* Hover sounds only once audio was unlocked by an earlier click/tap */
+    if(!soundOn || !audioCtx || audioCtx.state !== "running") return;
+    var now = Date.now();
+    if(now - lastWhoosh < 400) return;
+    lastWhoosh = now;
+    var ac = audioCtx, t = ac.currentTime;
+    if(!noiseBuffer){
+      noiseBuffer = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.25), ac.sampleRate);
+      var data = noiseBuffer.getChannelData(0);
+      for(var i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }
+    var src = ac.createBufferSource();
+    src.buffer = noiseBuffer;
+    var filter = ac.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.Q.value = 1.1;
+    filter.frequency.setValueAtTime(700, t);
+    filter.frequency.exponentialRampToValueAtTime(1900, t + 0.16);
+    var gain = ac.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.012, t + 0.05);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+    src.connect(filter); filter.connect(gain); gain.connect(ac.destination);
+    src.start(t); src.stop(t + 0.22);
+  }
+
+  if(soundBtn){
+    soundBtn.addEventListener("click", function(){
+      soundOn = !soundOn;
+      try{ window.localStorage.setItem("adnan-portfolio-sfx", soundOn ? "on" : "off"); }catch(e){}
+      paintSoundBtn();
+      if(soundOn) softClick();
+    });
+  }
+
+  /* Soft click on every link/button (the toggle handles its own sound) */
+  document.addEventListener("click", function(e){
+    if(!soundOn) return;
+    var el = e.target.closest ? e.target.closest("a, button") : null;
+    if(!el || el === soundBtn) return;
+    softClick();
+  });
+
+  /* Faint whoosh on card hover — fine-pointer (desktop) devices only */
+  if(finePointer && !reduced){
+    document.querySelectorAll(".card, .ai-card, .work, .edu-card, .tl-card, .info-card").forEach(function(el){
+      el.addEventListener("mouseenter", softWhoosh);
+    });
   }
 })();
 </script>
